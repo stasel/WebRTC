@@ -27,6 +27,16 @@ on:
         required: true
         default: true
         type: boolean
+      tvos:
+        description: "Build tvOS libraries"
+        required: true
+        default: true
+        type: boolean
+      visionos:
+        description: "Build visionOS libraries"
+        required: true
+        default: true
+        type: boolean
 jobs:
   Build-Script:
     runs-on: macos-latest
@@ -53,6 +63,8 @@ jobs:
           IOS: ${{ inputs.ios }}
           MACOS: ${{ inputs.macos }}
           MAC_CATALYST: ${{ inputs.maccatalyst }}
+          TVOS: ${{ inputs.tvos }}
+          VISIONOS: ${{ inputs.visionos }}
       - name: Upload framework
         uses: actions/upload-artifact@v6
         with:

@@ -1,0 +1,27 @@
+Build fixes for visionOS, in addition to tvos.patch. Other platforms are not affected.
+The OpenGL ES pixel buffer key is not available on visionOS, so H.264 uses the Metal key there.
+
+diff --git a/sdk/objc/components/video_codec/RTCVideoDecoderH264.mm b/sdk/objc/components/video_codec/RTCVideoDecoderH264.mm
+--- a/sdk/objc/components/video_codec/RTCVideoDecoderH264.mm
++++ b/sdk/objc/components/video_codec/RTCVideoDecoderH264.mm
+@@ -247,7 +247,7 @@ - (int)resetDecompressionSession {
+   // TODO(tkchin): Maybe only set OpenGL/IOSurface keys if we know that that
+   // we can pass CVPixelBuffers as native handles in decoder output.
+   NSDictionary *attributes = @{
+-#if defined(WEBRTC_IOS) && (TARGET_OS_MACCATALYST || TARGET_OS_SIMULATOR)
++#if defined(WEBRTC_IOS) && (TARGET_OS_MACCATALYST || TARGET_OS_SIMULATOR || TARGET_OS_VISION)
+     (NSString *)kCVPixelBufferMetalCompatibilityKey : @(YES),
+ #elif defined(WEBRTC_IOS)
+     (NSString *)kCVPixelBufferOpenGLESCompatibilityKey : @(YES),
+diff --git a/sdk/objc/components/video_codec/RTCVideoEncoderH264.mm b/sdk/objc/components/video_codec/RTCVideoEncoderH264.mm
+--- a/sdk/objc/components/video_codec/RTCVideoEncoderH264.mm
++++ b/sdk/objc/components/video_codec/RTCVideoEncoderH264.mm
+@@ -688,7 +688,7 @@ - (int)resetCompressionSessionWithPixelFormat:(OSType)framePixelFormat {
+   // Set source image buffer attributes. These attributes will be present on
+   // buffers retrieved from the encoder's pixel buffer pool.
+   NSDictionary *sourceAttributes = @{
+-#if defined(WEBRTC_IOS) && (TARGET_OS_MACCATALYST || TARGET_OS_SIMULATOR)
++#if defined(WEBRTC_IOS) && (TARGET_OS_MACCATALYST || TARGET_OS_SIMULATOR || TARGET_OS_VISION)
+     (NSString *)kCVPixelBufferMetalCompatibilityKey : @(YES),
+ #elif defined(WEBRTC_IOS)
+     (NSString *)kCVPixelBufferOpenGLESCompatibilityKey : @(YES),

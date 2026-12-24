@@ -12,12 +12,16 @@ BRANCH="${BRANCH:-main}"
 IOS="${IOS:-false}"
 MACOS="${MACOS:-false}"
 MAC_CATALYST="${MAC_CATALYST:-false}"
+TVOS="${TVOS:-false}"
+VISIONOS="${VISIONOS:-false}"
 
 ROOT_DIR="$(pwd)"
 OUTPUT_DIR="${ROOT_DIR}/out"
 XCFRAMEWORK_DIR="${OUTPUT_DIR}/WebRTC.xcframework"
 COMMON_GN_ARGS="is_debug=${DEBUG} rtc_libvpx_build_vp9=true is_component_build=false rtc_include_tests=false rtc_enable_objc_symbol_export=true enable_stripping=true enable_dsyms=true use_lld=true rtc_ios_use_opengl_rendering=true rtc_system_openh264=true rtc_use_h265=true"
 PLISTBUDDY_EXEC="/usr/libexec/PlistBuddy"
+TVOS_PATCH="${ROOT_DIR}/scripts/patches/tvos.patch"
+VISIONOS_PATCH="${ROOT_DIR}/scripts/patches/visionos.patch"
 
 
 build_iOS() {
@@ -49,6 +53,39 @@ build_catalyst() {
     gn gen "${gen_dir}" --args="${gen_args}"
     gn args --list ${gen_dir} > ${gen_dir}/gn-args.txt
     ninja -C "${gen_dir}" framework_objc || exit 1
+}
+
+build_tvOS() {
+    local arch=$1
+    local environment=$2
+    local gen_dir="${OUTPUT_DIR}/tvos-${arch}-${environment}"
+    local gen_args="${COMMON_GN_ARGS} target_cpu=\"${arch}\" target_os=\"ios\" target_platform=\"tvos\" target_environment=\"${environment}\" ios_deployment_target=\"17.0\" ios_enable_code_signing=false use_blink=true"
+    gn gen "${gen_dir}" --args="${gen_args}"
+    gn args --list ${gen_dir} > ${gen_dir}/gn-args.txt
+    # The x64 assembly files are always marked as iOS simulator, which cannot be linked for tvOS.
+    find "${gen_dir}" -name "*.ninja" -exec sed -i "" "s/iossimulator/tvossimulator/g" {} +
+    ninja -C "${gen_dir}" framework_objc || exit 1
+}
+
+# GN can generate build files for tvOS but not for visionOS. Both platforms need the same settings,
+# so we generate the build files for tvOS and then point them to the visionOS SDK.
+# Rust is disabled because GN has no Rust target for visionOS. Fatal linker warnings are disabled
+# because the bundled clang runtime targets a newer visionOS version.
+build_visionOS() {
+    local arch=$1
+    local environment=$2
+    local gen_dir="${OUTPUT_DIR}/visionos-${arch}-${environment}"
+    local gen_args="${COMMON_GN_ARGS} target_cpu=\"${arch}\" target_os=\"ios\" target_platform=\"tvos\" target_environment=\"${environment}\" ios_deployment_target=\"1.0\" ios_enable_code_signing=false use_blink=true rtc_rust=false fatal_linker_warnings=false"
+    gn gen "${gen_dir}" --args="${gen_args}"
+    gn args --list ${gen_dir} > ${gen_dir}/gn-args.txt
+    find "${gen_dir}" -name "*.ninja" -exec sed -i "" \
+        -e "s/apple-tvos/apple-xros/g" \
+        -e "s/AppleTV/XR/g" \
+        -e "s/NAME=appletv/NAME=xr/g" \
+        -e "s/clang_rt\.tvos/clang_rt.xros/g" \
+        -e "s/$(xcrun --sdk appletvos --show-sdk-build-version)/$(xcrun --sdk xros --show-sdk-build-version)/g" {} +
+    ninja -C "${gen_dir}" framework_objc || exit 1
+    "$PLISTBUDDY_EXEC" -c "Set :UIDeviceFamily:0 7" "${gen_dir}/WebRTC.framework/Info.plist"
 }
 
 plist_add_library() {
@@ -102,6 +139,37 @@ stage_dsym() {
     fi
 }
 
+# Add one library to the XCFramework.
+# Pass a second build directory (x64) when the library supports two architectures.
+add_library() {
+    local identifier=$1
+    local platform=$2
+    local platform_variant=$3
+    local build_dir=$4
+    local extra_build_dir=$5
+    local library_dir="${XCFRAMEWORK_DIR}/${identifier}"
+
+    plist_add_library $LIB_COUNT "${identifier}" "${platform}" "${platform_variant}"
+    plist_add_architecture $LIB_COUNT "arm64"
+    mkdir "${library_dir}"
+    cp -r "${OUTPUT_DIR}/${build_dir}/WebRTC.framework" "${library_dir}" || exit 1
+    stage_dsym "${identifier}" "${build_dir}" "${extra_build_dir}"
+
+    if [ ! -z "${extra_build_dir}" ]; then
+        plist_add_architecture $LIB_COUNT "x86_64"
+        lipo -create -output "${library_dir}/WebRTC.framework/WebRTC" \
+            "${OUTPUT_DIR}/${build_dir}/WebRTC.framework/WebRTC" \
+            "${OUTPUT_DIR}/${extra_build_dir}/WebRTC.framework/WebRTC" || exit 1
+    fi
+
+    # codesign simulator framework for local development.
+    if [ "${platform_variant}" = "simulator" ]; then
+        xcrun codesign -s - "${library_dir}/WebRTC.framework/WebRTC"
+    fi
+
+    LIB_COUNT=$((LIB_COUNT+1))
+}
+
 # Step 1: Download and install depot tools
 if [ ! -d depot_tools ]; then
     git clone https://chromium.googlesource.com/chromium/tools/depot_tools.git
@@ -125,10 +193,18 @@ git checkout "$BRANCH" || exit 1
 cd ..
 gclient sync --with_branch_heads --with_tags || exit 1
 
-# Step 2.5 - Temp patch for macOS arm64 builds
-# bash "${ROOT_DIR}/scripts/patches/disable_apple_linker.sh" "${ROOT_DIR}/src/build/toolchain/apple/toolchain.gni" || exit 1
-
 cd src
+
+# Step 2.5 - Patch WebRTC for tvOS and visionOS. The patches are undone when the script ends.
+# visionOS needs both patches, because it is also built with target_platform="tvos".
+if [ "$TVOS" = true ] || [ "$VISIONOS" = true ]; then
+    git apply "$TVOS_PATCH" || exit 1
+    trap 'git -C "${ROOT_DIR}/src" apply -R "$TVOS_PATCH"' EXIT
+fi
+if [ "$VISIONOS" = true ]; then
+    git apply "$VISIONOS_PATCH" || exit 1
+    trap 'git -C "${ROOT_DIR}/src" apply -R "$TVOS_PATCH" "$VISIONOS_PATCH"' EXIT
+fi
 
 # Step 3 - Compile and build all frameworks
 rm -rf $OUTPUT_DIR  
@@ -147,6 +223,17 @@ fi
 if [ "$MAC_CATALYST" = true ]; then
     build_catalyst "x64"
     build_catalyst "arm64"
+fi
+
+if [ "$TVOS" = true ]; then
+    build_tvOS "x64" "simulator"
+    build_tvOS "arm64" "simulator"
+    build_tvOS "arm64" "device"
+fi
+
+if [ "$VISIONOS" = true ]; then
+    build_visionOS "arm64" "simulator"
+    build_visionOS "arm64" "device"
 fi
 
 # Step 4 - Manually create XCFramework.
@@ -239,6 +326,18 @@ if [ "$MAC_CATALYST" = true ]; then
     fix_privacy_manifest "${XCFRAMEWORK_DIR}/${CATALYST_LIB_IDENTIFIER}/WebRTC.framework"
     lipo -create -output "${XCFRAMEWORK_DIR}/${CATALYST_LIB_IDENTIFIER}/WebRTC.framework/Versions/A/WebRTC" "${OUTPUT_DIR}/catalyst-x64/WebRTC.framework/WebRTC" "${OUTPUT_DIR}/catalyst-arm64/WebRTC.framework/WebRTC"
     LIB_COUNT=$((LIB_COUNT+1))
+fi
+
+# Step 5.4 - Add tvOS libs to XCFramework
+if [ "$TVOS" = true ]; then
+    add_library "tvos-arm64" "tvos" "" "tvos-arm64-device"
+    add_library "tvos-x86_64_arm64-simulator" "tvos" "simulator" "tvos-arm64-simulator" "tvos-x64-simulator"
+fi
+
+# Step 5.5 - Add visionOS libs to XCFramework
+if [ "$VISIONOS" = true ]; then
+    add_library "xros-arm64" "xros" "" "visionos-arm64-device"
+    add_library "xros-arm64-simulator" "xros" "simulator" "visionos-arm64-simulator"
 fi
 
 # Step 6 - Add license file to the framework
