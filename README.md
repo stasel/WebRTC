@@ -1,6 +1,5 @@
-# WebRTC Binaries for iOS, macOS, tvOS and visionOS
+# WebRTC Binaries for Apple devices
 [![Latest version](https://img.shields.io/github/v/release/stasel/webrtc)](https://github.com/stasel/WebRTC/releases)
-[![Cocoapods](https://img.shields.io/cocoapods/v/WebRTC-lib)](https://cocoapods.org/pods/WebRTC-lib)
 [![Release Date](https://img.shields.io/github/release-date/stasel/webrtc)](https://github.com/stasel/WebRTC/releases)
 [![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/stasel/WebRTC/webrtc-release.yml?branch=latest&label=Release%20job)](https://github.com/stasel/WebRTC/actions/workflows/webrtc-release.yml)
 [![Total Downloads](https://img.shields.io/github/downloads/stasel/webrtc/total)](https://github.com/stasel/WebRTC/releases)
@@ -21,9 +20,7 @@ The binary releases correspond with official Chromium releases and branches as s
 * Added support for extra encodings: VP9, H264 and AV1.
 * H.265 / HEVC: the SDP negotiation and RTP packetization layer is compiled but WebRTC ships no HEVC encoder or decoder for Apple platforms.
 * dSYM files are included in case you need them. You can download them from the [releases page](https://github.com/stasel/WebRTC/releases). *(Available from version M152).*
-* tvOS and visionOS are supported from version M160. The camera and file capturers (`RTCCameraVideoCapturer`, `RTCCameraPreviewView` and `RTCFileVideoCapturer`) are not included on these platforms.
 * An Apple TV has no microphone of its own, and WebRTC does not play audio without one by default. To fix this, create the `RTCPeerConnectionFactory` with your own `RTCAudioDevice`.
-* There is no x86_64 binary for the visionOS simulator. If a simulator build fails for x86_64, set `EXCLUDED_ARCHS[sdk=xrsimulator*] = x86_64` in your project (with CocoaPods, also in the Pods project).
 
 ## 📢 Requirements
 * iOS 15+
@@ -67,18 +64,16 @@ dependencies: [
 ```
 
 ### Cocoapods
+> *Notice: CocoaPods trunk is now [read-only](https://blog.cocoapods.org/CocoaPods-Specs-Repo/). Please use the podspec from this repository instead. Thank you Cocoapods for all the years of support.*
+
 Add the following line to your `Podfile`:
 ```
-pod 'WebRTC-lib'
+pod 'WebRTC-lib', :podspec => 'https://raw.githubusercontent.com/stasel/WebRTC/latest/WebRTC-lib.podspec'
 ```
 
 And then run 
 ```
 pod install
-````
-CocoaPods trunk is [read-only](https://blog.cocoapods.org/CocoaPods-Specs-Repo/) and its last version is M158, without tvOS and visionOS. For newer versions, use the podspec from this repository instead. Replace `latest` with a release tag to stay on one version:
-```
-pod 'WebRTC-lib', :podspec => 'https://raw.githubusercontent.com/stasel/WebRTC/latest/WebRTC-lib.podspec'
 ```
 
 Read more about Cocoapods: https://cocoapods.org
