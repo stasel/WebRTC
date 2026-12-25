@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       branch:
-        description: "webRTC branch head. Ex: branch-heads/6167"
+        description: "webRTC branch head. Ex: branch-heads/8154"
         required: true
         default: "branch-heads/0000"
         type: string

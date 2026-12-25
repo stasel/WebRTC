@@ -37,7 +37,7 @@ The binary releases correspond with official Chromium releases and branches as s
 | **macOS**           |   ✅   |    ✅   |
 | **macOS Catalyst**  |   ✅   |    ✅   | 
 | **tvOS (device)**   |   ✅   |   N/A   |
-| **tvOS (simulator)** |   ✅   |    ✅   |
+| **tvOS (simulator)** |   ✅   |    ❌   |
 | **visionOS (device)** |   ✅   |   N/A   |
 | **visionOS (simulator)** |   ✅   |    ❌   |
 
