@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       branch:
-        description: "webRTC branch head. Ex: branch-heads/6167"
+        description: "webRTC branch head. Ex: branch-heads/8154"
         required: true
         default: "branch-heads/0000"
         type: string
@@ -27,11 +27,19 @@ on:
         required: true
         default: true
         type: boolean
+      tvos:
+        description: "Build tvOS libraries"
+        required: true
+        default: true
+        type: boolean
+      visionos:
+        description: "Build visionOS libraries"
+        required: true
+        default: true
+        type: boolean
 jobs:
   Build-Script:
     runs-on: macos-latest
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Check out repository code
         uses: actions/checkout@v6
@@ -53,6 +61,8 @@ jobs:
           IOS: ${{ inputs.ios }}
           MACOS: ${{ inputs.macos }}
           MAC_CATALYST: ${{ inputs.maccatalyst }}
+          TVOS: ${{ inputs.tvos }}
+          VISIONOS: ${{ inputs.visionos }}
       - name: Upload framework
         uses: actions/upload-artifact@v6
         with:
