@@ -24,7 +24,7 @@ The binary releases correspond with official Chromium releases and branches as s
 
 ## 📢 Requirements
 * iOS 15+
-* macOS 12+
+* macOS 13+
 * macOS Catalyst 11.0+
 * tvOS 17+
 * visionOS 1+

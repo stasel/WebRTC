@@ -12,7 +12,7 @@ Pod::Spec.new do |spec|
   spec.license      = { :type => 'BSD', :file => 'WebRTC.xcframework/LICENSE' }
   spec.author       = "Stasel"
   spec.ios.deployment_target = '15.0'
-  spec.osx.deployment_target = '12.0'
+  spec.osx.deployment_target = '13.0'
   spec.tvos.deployment_target = '17.0'
   spec.visionos.deployment_target = '1.0' if spec.respond_to?(:visionos) # CocoaPods 1.13+
 
